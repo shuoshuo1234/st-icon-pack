@@ -1,0 +1,112 @@
+<div id="st_icon_pack_settings" class="stip-root">
+    <div class="inline-drawer">
+        <div class="inline-drawer-toggle inline-drawer-header">
+            <div class="stip-header-title">
+                <b>图标随心</b>
+                <span id="stip_active_badge" class="stip-badge">MingCute · 圆润实心</span>
+            </div>
+            <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+        </div>
+
+        <div class="inline-drawer-content stip-content">
+            <!-- 1. 主角区：图标包选择 -->
+            <section class="stip-section" aria-label="图标包选择">
+                <div class="stip-section-head">
+                    <span class="stip-section-title">图标风格</span>
+                    <div class="stip-actions-inline">
+                        <div class="stip-help-anchor">
+                            <button type="button" id="stip_help_btn" class="stip-help-btn" aria-expanded="false" title="查看使用说明">
+                                说明
+                            </button>
+                            <div id="stip_help_popover" class="stip-help-popover" hidden>
+                                <p><strong>零破坏替换：</strong>仅改变图标外观，保留原有功能、点击与旋转动画。</p>
+                                <p><strong>顶栏文字：</strong>选中顶栏图标时显示原生字体短标签（最多 3 字），不影响其他图标位置。</p>
+                                <p><strong>自定义包：</strong>点「导出模板」获取 JSON，配合扫描器补全缺口后导入即可。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="stip_pack_list" class="stip-pack-list" role="radiogroup" aria-label="图标包列表">
+                    <!-- 由 index.js 动态渲染 -->
+                </div>
+            </section>
+
+            <!-- 2. 外观与行为（无框留白分组） -->
+            <section class="stip-section stip-group-spaced" aria-label="外观与行为">
+                <div class="stip-row-between">
+                    <label for="stip_scale_slider" class="stip-section-title">全局大小</label>
+                    <div class="stip-scale-meta">
+                        <span id="stip_scale_value" class="stip-mono-val">1.00x</span>
+                        <button type="button" id="stip_scale_reset" class="stip-link-btn" title="重置为标准大小">重置</button>
+                    </div>
+                </div>
+                <input
+                    id="stip_scale_slider"
+                    class="stip-slider"
+                    type="range"
+                    min="0.80"
+                    max="1.30"
+                    step="0.05"
+                    value="1.00"
+                />
+
+                <label class="stip-inline-switch" for="stip_topbar_text_toggle">
+                    <span class="stip-switch-label">
+                        <span class="stip-switch-title">顶栏选中时显示文字</span>
+                        <span class="stip-hint">保持原地不偏移，继承原生字体</span>
+                    </span>
+                    <input type="checkbox" id="stip_topbar_text_toggle" />
+                </label>
+            </section>
+
+            <!-- 3. 分区域控制（默认折叠，按需展开） -->
+            <details class="stip-regions-drawer">
+                <summary class="stip-regions-summary">
+                    <span class="stip-section-title">分区域开关与大小</span>
+                    <span id="stip_regions_count" class="stip-hint">已启用 7/7 项</span>
+                </summary>
+                <div class="stip-regions-body">
+                    <div class="stip-row-end">
+                        <button type="button" id="stip_regions_reset" class="stip-link-btn">全部重置</button>
+                    </div>
+                    <div id="stip_region_list" class="stip-region-list">
+                        <!-- 由 index.js 动态渲染 -->
+                    </div>
+                    <details class="stip-advanced-details">
+                        <summary class="stip-advanced-summary">高级：额外排除选择器</summary>
+                        <textarea
+                            id="stip_exclude_input"
+                            class="text_pole stip-textarea"
+                            rows="2"
+                            placeholder="例如：#horae_panel, .keep-native-icons"
+                        ></textarea>
+                    </details>
+                </div>
+            </details>
+
+            <!-- 4. 底部工具栏：导入导出 + 页面扫描器 -->
+            <section class="stip-section stip-tools-footer" aria-label="实用工具">
+                <div class="stip-tool-grid">
+                    <button type="button" id="stip_import_btn" class="menu_button stip-btn-sm">导入图标包</button>
+                    <button type="button" id="stip_export_btn" class="menu_button stip-btn-sm">导出模板</button>
+                    <input type="file" id="stip_import_file" accept=".json,application/json" hidden />
+                </div>
+
+                <button type="button" id="stip_scan_btn" class="menu_button stip-scan-btn">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <span>扫描当前页面未覆盖的图标</span>
+                </button>
+
+                <div id="stip_scan_result" class="stip-scan-result" hidden>
+                    <div class="stip-scan-summary">
+                        <span id="stip_scan_stats"></span>
+                        <button type="button" id="stip_copy_uncovered_btn" class="menu_button stip-btn-sm">
+                            复制未覆盖清单
+                        </button>
+                    </div>
+                    <div id="stip_uncovered_list" class="stip-uncovered-list"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

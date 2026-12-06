@@ -1,0 +1,13 @@
+{
+    "display_name": "图标随心",
+    "description": "SillyTavern（酒馆）通用全局图标包替换插件，纯 CSS 零 DOM 破坏替换原生图标，内置 5 套开源风格、支持顶栏选中变文字、分区域开关与大小微调、自定义 JSON 导入导出与页面扫描。",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "shuoshuo1234",
+    "version": "1.0.0",
+    "homePage": "https://github.com/shuoshuo1234/st-icon-pack",
+    "auto_update": true
+}
