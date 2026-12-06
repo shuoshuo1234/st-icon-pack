@@ -221,7 +221,14 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
     if (topbarActiveText) {
         lines.push(
             '',
-            `/* Topbar active text mode (Plan A): borderless inline-flex center, native font */`,
+            `/* Topbar active text mode (Plan A): borderless inline-flex center, zero flash, native font */`,
+            `#top-settings-holder .drawer-icon, #top-bar .drawer-icon,`,
+            `#top-settings-holder .drawer-icon::before, #top-bar .drawer-icon::before {`,
+            `  transition: none !important;`,
+            `}`,
+            `#top-settings-holder .drawer-icon.closedIcon:hover, #top-bar .drawer-icon.closedIcon:hover {`,
+            `  opacity: 0.35 !important;`,
+            `}`,
             `#top-settings-holder .drawer-icon.openIcon, #top-bar .drawer-icon.openIcon {`,
             `  display: inline-flex !important;`,
             `  align-items: center !important;`,
