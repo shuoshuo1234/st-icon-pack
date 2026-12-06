@@ -74,6 +74,7 @@ export const DEFAULT_SETTINGS = {
     activePackId: BUILTIN_PACK_IDS.MINGCUTE_FILL,
     scale: 1.0,
     topbarActiveText: false,
+    customTopbarLabels: {},
     regions: structuredClone(DEFAULT_REGION_SETTINGS),
     excludeSelectors: '',
     customPacks: {},

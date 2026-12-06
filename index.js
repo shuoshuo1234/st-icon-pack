@@ -3,8 +3,10 @@ import {
     BUILTIN_PACK_IDS,
     DEFAULT_REGION_SETTINGS,
     DEFAULT_SETTINGS,
+    FA_UTILITY_CLASSES,
     PRESET_REGIONS,
     SETTINGS_KEY,
+    TOPBAR_LABELS,
 } from './src/constants.js';
 import { applyIconPackStyle, resolvePackIcons } from './src/css-engine.js';
 import {
@@ -38,6 +40,7 @@ function getSettings() {
     if (typeof s.activePackId !== 'string') s.activePackId = DEFAULT_SETTINGS.activePackId;
     if (typeof s.scale !== 'number' || Number.isNaN(s.scale)) s.scale = DEFAULT_SETTINGS.scale;
     if (typeof s.topbarActiveText !== 'boolean') s.topbarActiveText = false;
+    if (!s.customTopbarLabels || typeof s.customTopbarLabels !== 'object') s.customTopbarLabels = {};
     if (typeof s.excludeSelectors !== 'string') s.excludeSelectors = '';
     if (!s.customPacks || typeof s.customPacks !== 'object') s.customPacks = {};
 
@@ -92,6 +95,7 @@ function applyCurrentPack() {
 
     applyIconPackStyle(pack, settings.scale, settings.regions, settings.excludeSelectors, {
         topbarActiveText: settings.topbarActiveText,
+        customTopbarLabels: settings.customTopbarLabels,
     });
 
     const badge = document.getElementById('stip_active_badge');
@@ -287,6 +291,77 @@ function renderRegionList() {
     }
 }
 
+function renderCustomTopbarList() {
+    const container = document.getElementById('stip_topbar_custom_list');
+    if (!container) return;
+
+    const settings = getSettings();
+    const icons = document.querySelectorAll('#top-settings-holder .drawer-icon, #top-bar .drawer-icon');
+    const seen = new Set();
+    container.innerHTML = '';
+
+    for (const el of icons) {
+        let key = '';
+        if (el.id && /^[a-zA-Z0-9_-]+$/.test(el.id)) {
+            key = `#${el.id}`;
+        } else {
+            for (const cls of el.classList) {
+                if (cls.startsWith('fa-') && !FA_UTILITY_CLASSES.has(cls)) {
+                    key = `.${cls}`;
+                    break;
+                }
+            }
+        }
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+
+        let defaultLabel = '';
+        for (const cls of el.classList) {
+            if (TOPBAR_LABELS[cls]) {
+                defaultLabel = TOPBAR_LABELS[cls];
+                break;
+            }
+        }
+        const rawTitle = (el.getAttribute('title') || '').trim();
+        const displayHint = defaultLabel
+            ? `${defaultLabel}${rawTitle ? ` (${rawTitle})` : ''}`
+            : (rawTitle || key);
+
+        const row = document.createElement('div');
+        row.className = 'stip-topbar-custom-row';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'stip-topbar-custom-name';
+        nameEl.textContent = displayHint;
+        nameEl.title = `${displayHint} [${key}]`;
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'text_pole stip-topbar-custom-input';
+        input.maxLength = 6;
+        input.placeholder = defaultLabel || '默认';
+        input.value = settings.customTopbarLabels[key] || '';
+
+        input.addEventListener('input', () => {
+            const val = input.value.trim();
+            if (val) {
+                settings.customTopbarLabels[key] = val;
+            } else {
+                delete settings.customTopbarLabels[key];
+            }
+            applyCurrentPack();
+            saveSettings();
+        });
+
+        row.append(nameEl, input);
+        container.appendChild(row);
+    }
+
+    if (seen.size === 0) {
+        container.innerHTML = '<span class="stip-hint">未检测到顶栏图标</span>';
+    }
+}
+
 function bindEvents() {
     const settings = getSettings();
 
@@ -350,6 +425,13 @@ function bindEvents() {
             saveSettings();
         });
     }
+
+    const topbarCustomDrawer = document.getElementById('stip_topbar_custom_drawer');
+    const topbarRefreshBtn = document.getElementById('stip_topbar_refresh_btn');
+    topbarCustomDrawer?.addEventListener('toggle', () => {
+        if (topbarCustomDrawer.open) renderCustomTopbarList();
+    });
+    topbarRefreshBtn?.addEventListener('click', () => renderCustomTopbarList());
 
     const resetRegionsBtn = document.getElementById('stip_regions_reset');
     resetRegionsBtn?.addEventListener('click', () => {

@@ -259,6 +259,22 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
         for (const [cls, label] of Object.entries(TOPBAR_LABELS)) {
             lines.push(`#top-settings-holder .drawer-icon.openIcon.${cls}::before, #top-bar .drawer-icon.openIcon.${cls}::before { content: "${label}" !important; max-width: none !important; text-overflow: clip !important; }`);
         }
+
+        // User-customized topbar labels (by #id or .fa-xxx class)
+        const customLabels = options?.customTopbarLabels;
+        if (customLabels && typeof customLabels === 'object') {
+            for (const [key, rawLabel] of Object.entries(customLabels)) {
+                const label = String(rawLabel || '').trim();
+                const sel = String(key || '').trim();
+                if (!label || !sel) continue;
+                // Only allow safe single-token #id or .class selectors
+                if (!/^[#.][a-zA-Z0-9_-]+$/.test(sel)) continue;
+                const safeLabel = label.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                lines.push(
+                    `#top-settings-holder .drawer-icon.openIcon${sel}::before, #top-bar .drawer-icon.openIcon${sel}::before { content: "${safeLabel}" !important; max-width: none !important; text-overflow: clip !important; }`,
+                );
+            }
+        }
     }
 
     return lines.join('\n');
