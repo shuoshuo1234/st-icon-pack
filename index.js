@@ -16,6 +16,8 @@ import {
 import { scanPageIcons } from './src/scanner.js';
 
 const EXTENSION_BASE_URL = new URL('.', import.meta.url).href;
+const LOCAL_MANIFEST_URL = new URL('./manifest.json', import.meta.url).href;
+const REMOTE_MANIFEST_URL = 'https://raw.githubusercontent.com/shuoshuo1234/st-icon-pack/main/manifest.json';
 const PREVIEW_ICON_KEYS = ['fa-gear', 'fa-paper-plane', 'fa-play', 'fa-star'];
 
 let lastScanResult = null;
@@ -460,6 +462,43 @@ function bindEvents() {
     });
 }
 
+function compareSemver(a, b) {
+    const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+        const diff = (pa[i] || 0) - (pb[i] || 0);
+        if (diff !== 0) return diff;
+    }
+    return 0;
+}
+
+async function checkForUpdates() {
+    try {
+        const ts = Date.now();
+        const [localRes, remoteRes] = await Promise.all([
+            fetch(`${LOCAL_MANIFEST_URL}?t=${ts}`, { cache: 'no-store' }),
+            fetch(`${REMOTE_MANIFEST_URL}?t=${ts}`, { cache: 'no-store' }),
+        ]);
+        if (!localRes.ok || !remoteRes.ok) return;
+
+        const [localManifest, remoteManifest] = await Promise.all([
+            localRes.json(),
+            remoteRes.json(),
+        ]);
+
+        if (compareSemver(remoteManifest?.version, localManifest?.version) > 0) {
+            const badge = document.getElementById('stip_new_badge');
+            if (badge) {
+                badge.removeAttribute('hidden');
+                badge.title = `发现新版本 v${remoteManifest.version}（当前 v${localManifest.version}），可在扩展管理中更新`;
+            }
+        }
+    } catch {
+        // Silent ignore on offline or rate-limit errors
+    }
+}
+
 jQuery(async () => {
     try {
         applyCurrentPack();
@@ -474,6 +513,7 @@ jQuery(async () => {
             renderRegionList();
             bindEvents();
             applyCurrentPack();
+            checkForUpdates();
         }
     } catch (err) {
         console.error('[图标随心] 初始化失败:', err);

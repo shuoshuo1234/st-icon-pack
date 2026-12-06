@@ -45,6 +45,24 @@
     white-space: nowrap;
 }
 
+.stip-new-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #fff;
+    background: #ef4444;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+}
+
+.stip-new-badge[hidden] {
+    display: none !important;
+}
+
 .stip-content {
     display: flex;
     flex-direction: column;
