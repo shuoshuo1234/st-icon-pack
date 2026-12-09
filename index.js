@@ -13,6 +13,7 @@ import {
     exportPackAsJson,
     getAllPacks,
     getPackById,
+    sanitizeSvgMarkup,
     validateImportedPack,
 } from './src/pack-manager.js';
 import { scanPageIcons } from './src/scanner.js';
@@ -104,21 +105,45 @@ function applyCurrentPack() {
     }
 }
 
-function buildPackPreviewHtml(pack) {
+/**
+ * 拖动滑块时每帧最多应用一次。
+ * 全局缩放的重复应用本身已被结构指纹短路成一次自定义属性写入，
+ * 但区域倍率会真正重建样式表，所以这里仍然按帧合并。
+ */
+let applyRafHandle = 0;
+function scheduleApplyCurrentPack() {
+    if (applyRafHandle) return;
+    const run = () => {
+        applyRafHandle = 0;
+        applyCurrentPack();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+        applyRafHandle = requestAnimationFrame(run);
+    } else {
+        applyRafHandle = setTimeout(run, 16);
+    }
+}
+
+function buildPackPreviewHtml(pack, trusted = false) {
     if (!pack) {
         return '<span class="stip-hint">原生</span>';
     }
     const icons = resolvePackIcons(pack);
     const svgs = [];
+    // 内置包是仓库里的常量，可以直接信；自定义包是外来数据，落进 innerHTML 之前再洗一遍。
+    // （导入时已经洗过一次，这里是纵深防御：settings 也可能被手工编辑或被别的插件写入。）
+    const push = (svg) => {
+        const safe = trusted ? svg : sanitizeSvgMarkup(svg);
+        if (safe) svgs.push(safe);
+    };
     for (const key of PREVIEW_ICON_KEYS) {
-        if (icons.has(key)) {
-            svgs.push(icons.get(key));
-        }
+        if (icons.has(key)) push(icons.get(key));
+        if (svgs.length >= 4) break;
     }
     if (svgs.length === 0) {
         let count = 0;
         for (const svg of icons.values()) {
-            svgs.push(svg);
+            push(svg);
             if (++count >= 4) break;
         }
     }
@@ -174,7 +199,7 @@ function renderPackList() {
 
         const right = document.createElement('div');
         right.className = 'stip-pack-right';
-        right.innerHTML = buildPackPreviewHtml(item.pack);
+        right.innerHTML = buildPackPreviewHtml(item.pack, item.isBuiltin);
 
         if (!item.isBuiltin) {
             const delBtn = document.createElement('button');
@@ -281,7 +306,7 @@ function renderRegionList() {
             const val = Number(slider.value);
             cfg.scale = val;
             valLabel.textContent = `${val.toFixed(2)}x`;
-            applyCurrentPack();
+            scheduleApplyCurrentPack();
             saveSettings();
         });
 
@@ -338,7 +363,7 @@ function renderCustomTopbarList() {
         const input = document.createElement('input');
         input.type = 'text';
         input.className = 'text_pole stip-topbar-custom-input';
-        input.maxLength = 6;
+        input.maxLength = 4;
         input.placeholder = defaultLabel || '默认';
         input.value = settings.customTopbarLabels[key] || '';
 
@@ -404,7 +429,7 @@ function bindEvents() {
         const val = Number(slider.value);
         settings.scale = val;
         updateScaleUI(val);
-        applyCurrentPack();
+        scheduleApplyCurrentPack();
         saveSettings();
     });
 
@@ -584,6 +609,12 @@ async function checkForUpdates() {
 jQuery(async () => {
     try {
         applyCurrentPack();
+
+        // 重复初始化保护：扩展热重载 / 脚本被二次执行时，不要再追加第二个设置面板
+        if (document.getElementById('st_icon_pack_settings')) {
+            checkForUpdates();
+            return;
+        }
 
         const html = await $.get(`${EXTENSION_BASE_URL}settings.html`);
         const container = document.getElementById('extensions_settings2')

@@ -90,6 +90,51 @@ export function resolvePackIcons(pack) {
 }
 
 /**
+ * 收集「原生 FontAwesome 里有 content 规则」的图标类名。
+ *
+ * 为什么需要：基础规则现在刻意不清空 content（清空了就没法还原，见下方注释），
+ * 于是伪元素只在原生 content 存在时才会生成。图标包里有一小撮类名（FA4/Pro 的旧名，
+ * 例如 fa-floppy-o、fa-sparkles、fa-moon-stars）在 FontAwesome 里根本没有字形 ——
+ * 这类类名必须由我们补一条 `content: ""` 才能把图标显示出来，否则会静默不显示。
+ *
+ * 结果按页面缓存一次；读不到样式表时返回 null（调用方据此退回旧行为，不影响主路径）。
+ * @returns {Set<string>|null}
+ */
+let nativeContentClassCache;
+function collectNativeContentClasses() {
+    if (nativeContentClassCache !== undefined) return nativeContentClassCache;
+    nativeContentClassCache = null;
+
+    if (typeof document === 'undefined' || !document.styleSheets) return nativeContentClassCache;
+
+    const found = new Set();
+    try {
+        for (const sheet of Array.from(document.styleSheets)) {
+            let rules;
+            try {
+                rules = sheet.cssRules;
+            } catch {
+                continue; // 跨域样式表读不到，跳过
+            }
+            if (!rules) continue;
+            for (const rule of Array.from(rules)) {
+                const selector = rule?.selectorText;
+                if (!selector || !selector.includes(':before')) continue;
+                if (!rule.style || !rule.style.getPropertyValue('content')) continue;
+                for (const token of selector.match(/\.fa-[a-z0-9-]+/gi) || []) {
+                    found.add(token.slice(1).toLowerCase());
+                }
+            }
+        }
+    } catch {
+        /* 整体失败就当作未知 */
+    }
+
+    nativeContentClassCache = found;
+    return nativeContentClassCache;
+}
+
+/**
  * Build the dynamic CSS string for `#st-icon-pack-override`.
  * Supports global scale, per-region scale overrides, per-region disable/exclude,
  * and clean alignment for SillyTavern's top bar, bottom send form, and drawer arrows.
@@ -120,10 +165,17 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
         const baseSelectors = iconClasses.map((cls) => `.${cls}::before`).join(',\n');
         lines.push(
             `${baseSelectors} {`,
-            `  content: "" !important;`,
+            // 刻意「不清空 content」：content 一旦被 !important 清空，就没有任何 CSS 手段能把它
+            // 还原回 FontAwesome 的字形 —— `revert` 只回退到上一个来源（user/UA），会跳过同样属于
+            // author 来源的 FA 规则，结果是 `content: normal`，伪元素干脆不生成（图标直接消失，
+            // 而不是恢复原生）。所以这里保留 FA 的 content，改用 text-fill 把字形涂成透明：
+            // 字形不可见、布局与 currentColor 都不受影响，排除区域只要把 text-fill 还原即可。
+            `  -webkit-text-fill-color: transparent !important;`,
             `  display: inline-block !important;`,
-            `  width: calc(1.01em * var(--st-icon-pack-scale, 1)) !important;`,
-            `  height: calc(1.01em * var(--st-icon-pack-scale, 1)) !important;`,
+            // 全局缩放与区域缩放拆成两个变量相乘：这样拖动「全局大小」只改一个自定义属性，
+            // 不必重建整张表（每套包 134~169 KB / 201 条规则）。
+            `  width: calc(1.01em * var(--st-icon-pack-scale, 1) * var(--st-icon-pack-region-scale, 1)) !important;`,
+            `  height: calc(1.01em * var(--st-icon-pack-scale, 1) * var(--st-icon-pack-region-scale, 1)) !important;`,
             `  line-height: 1 !important;`,
             `  vertical-align: middle !important;`,
             `  flex-shrink: 0;`,
@@ -139,6 +191,21 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
             `}`,
             '',
         );
+
+        // 原生没有字形的类名（FA4/Pro 旧名，如 fa-floppy-o / fa-sparkles / fa-moon-stars）
+        // 必须自己把伪元素撑出来，否则静默不显示 —— 这类类名在原生酒馆里本来就是空白，
+        // 所以它们被排除区域还原成空白也不算回归。
+        const nativeClasses = collectNativeContentClasses();
+        if (nativeClasses && nativeClasses.size > 0) {
+            const orphans = iconClasses.filter((cls) => !nativeClasses.has(cls.toLowerCase()));
+            if (orphans.length > 0) {
+                lines.push(
+                    `/* 原生 FontAwesome 无字形，需自建伪元素: ${orphans.length} 个 */`,
+                    `${orphans.map((cls) => `.${cls}::before`).join(',\n')} { content: "" !important; }`,
+                    '',
+                );
+            }
+        }
     }
 
     // Region-level non-destructive alignment (respects SillyTavern & theme font-size/layout)
@@ -185,8 +252,8 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
         if (!enabled) {
             disabledSelectors.push(...region.selectors);
         } else if (Math.abs(regionScale - 1.0) > 0.001) {
-            const combined = (safeGlobalScale * regionScale).toFixed(3);
-            lines.push(`${region.selectors.join(', ')} { --st-icon-pack-scale: ${combined}; }`);
+            // 只写区域倍率，全局倍率由 --st-icon-pack-scale 在运行时相乘
+            lines.push(`${region.selectors.join(', ')} { --st-icon-pack-region-scale: ${regionScale.toFixed(3)}; }`);
         }
     }
 
@@ -205,7 +272,9 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
             }
         }
         lines.push(`${restoreSelectors.join(',\n')} {`);
-        lines.push(`  content: var(--fa, revert) !important;`);
+        // 还原字形显示：该属性的初始值就是 currentcolor，且 FontAwesome 从未声明过它，
+        // 所以 `revert` 会稳稳回落到初始值 —— 与 content 的情况正好相反。
+        lines.push(`  -webkit-text-fill-color: revert !important;`);
         lines.push(`  display: inline !important;`);
         lines.push(`  width: auto !important;`);
         lines.push(`  height: auto !important;`);
@@ -240,6 +309,11 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
             `}`,
             `#top-settings-holder .drawer-icon.openIcon::before, #top-bar .drawer-icon.openIcon::before {`,
             `  content: attr(title) !important;`,
+            // 基础规则为了换图标把字形涂成了透明；这条规则要显示的恰恰是「文字」，
+            // 必须把 text-fill 显式还原成 currentcolor（取下面 color 已设好的主题色），
+            // 否则顶栏选中后是一个肉眼不可见的空白按钮。下面每条专属标签规则都不声明
+            // text-fill，会继承本条，所以只在这一处还原即可覆盖全部 16 条文字规则。
+            `  -webkit-text-fill-color: currentcolor !important;`,
             `  position: static !important;`,
             `  transform: translateY(-1px) !important;`,
             `  display: inline-flex !important;`,
@@ -253,7 +327,7 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
             `  height: auto !important;`,
             `  padding: 0 !important;`,
             `  white-space: nowrap !important;`,
-            `  max-width: 3.4em !important;`,
+            `  max-width: 4.4em !important;`,
             `  overflow: hidden !important;`,
             `  text-overflow: ellipsis !important;`,
             `  color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, inherit)) !important;`,
@@ -261,7 +335,9 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
             `  -webkit-mask: none !important;`,
             `  mask: none !important;`,
             `}`,
-            `#API-status-top.drawer-icon.openIcon::before { content: "API" !important; max-width: none !important; text-overflow: clip !important; }`,
+            // API 状态图标是特例（title 是 "API Connections"，需要显式压成 "API"），
+            // 它可能不在 #top-settings-holder 的匹配范围内，所以自己也声明一遍 text-fill。
+            `#API-status-top.drawer-icon.openIcon::before { content: "API" !important; -webkit-text-fill-color: currentcolor !important; max-width: none !important; text-overflow: clip !important; }`,
         );
         for (const [cls, label] of Object.entries(TOPBAR_LABELS)) {
             lines.push(`#top-settings-holder .drawer-icon.openIcon.${cls}::before, #top-bar .drawer-icon.openIcon.${cls}::before { content: "${label}" !important; max-width: none !important; text-overflow: clip !important; }`);
@@ -287,8 +363,67 @@ export function buildOverrideCss(pack, globalScale = 1.0, regionSettings = {}, e
     return lines.join('\n');
 }
 
+/** 上一次生成样式表时的「结构指纹」。结构没变就跳过重建。 */
+let lastStructureKey = '';
+
+function clampGlobalScale(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.min(1.5, Math.max(0.5, n)) : 1.0;
+}
+
+function writeScaleVariable(value) {
+    try {
+        document.documentElement.style.setProperty('--st-icon-pack-scale', value.toFixed(3));
+    } catch {
+        /* 忽略：极端环境下 documentElement 不可写 */
+    }
+}
+
+function clearScaleVariable() {
+    try {
+        document.documentElement.style.removeProperty('--st-icon-pack-scale');
+    } catch {
+        /* 忽略 */
+    }
+}
+
+/**
+ * 结构指纹：包内容 + 各区域开关/倍率 + 排除选择器 + 顶栏文字设置。
+ * 刻意不含「全局缩放」——它由 CSS 变量在运行时相乘，改它不需要重建样式表。
+ */
+function buildStructureKey(pack, regionSettings, excludeSelectorsRaw, options) {
+    const regions = PRESET_REGIONS.map((r) => {
+        const cfg = regionSettings?.[r.id] || {};
+        const enabled = cfg.enabled !== false ? 1 : 0;
+        const scale = Number(cfg.scale ?? r.defaultScale);
+        return `${r.id}:${enabled}:${Number.isFinite(scale) ? scale.toFixed(3) : '1.000'}`;
+    }).join('|');
+
+    const labels = Object.entries(options?.customTopbarLabels || {})
+        .sort(([a], [b]) => String(a).localeCompare(String(b)))
+        .map(([k, v]) => `${k}=${v}`)
+        .join(',');
+
+    const packKey = pack
+        ? `${pack.id || '?'}#${Object.keys(pack.icons || {}).length}#${Object.keys(pack.aliases || {}).length}`
+        : 'native';
+
+    return [
+        packKey,
+        regions,
+        parseExcludeSelectors(excludeSelectorsRaw).join(','),
+        options?.topbarActiveText ? 1 : 0,
+        labels,
+    ].join('||');
+}
+
 /**
  * Apply or remove the `#st-icon-pack-override` <style> tag in <head>.
+ *
+ * 性能约定：每套包生成的 CSS 有 134~169 KB / 201 条 data-URI 规则，重建一次要重新解析
+ * 整张表。而拖动「全局大小」滑块每秒会触发几十次 —— 那种情况下结构其实一点没变，
+ * 所以这里用结构指纹短路，只写一个自定义属性。
+ *
  * @param {object|null} pack
  * @param {number} globalScale
  * @param {Record<string, { enabled: boolean, scale: number }>} regionSettings
@@ -301,12 +436,25 @@ export function applyIconPackStyle(pack, globalScale = 1.0, regionSettings = {},
 
     if (!pack && !topbarActiveText) {
         if (styleEl) styleEl.remove();
+        lastStructureKey = '';
+        clearScaleVariable();
         return;
     }
 
-    const cssText = buildOverrideCss(pack, globalScale, regionSettings, excludeSelectorsRaw, options);
+    const scale = clampGlobalScale(globalScale);
+    const structureKey = buildStructureKey(pack, regionSettings, excludeSelectorsRaw, options);
+
+    // 结构没变（典型场景：拖全局大小滑块）→ 只改缩放变量，跳过整张表重建
+    if (styleEl && structureKey === lastStructureKey) {
+        writeScaleVariable(scale);
+        return;
+    }
+
+    const cssText = buildOverrideCss(pack, scale, regionSettings, excludeSelectorsRaw, options);
     if (!cssText) {
         if (styleEl) styleEl.remove();
+        lastStructureKey = '';
+        clearScaleVariable();
         return;
     }
 
@@ -317,4 +465,6 @@ export function applyIconPackStyle(pack, globalScale = 1.0, regionSettings = {},
     }
 
     styleEl.textContent = cssText;
+    lastStructureKey = structureKey;
+    writeScaleVariable(scale);
 }

@@ -14,6 +14,77 @@ export const BUILTIN_PACKS = {
     [BUILTIN_PACK_IDS.ICONPARK_OUTLINE]: ICONPARK_OUTLINE_PACK,
 };
 
+/** 允许出现在图标 SVG 里的标签（纯几何图形，不含 script/style/use/foreignObject/image）。 */
+const SAFE_SVG_TAGS = new Set([
+    'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon',
+]);
+
+/** 允许出现的属性。任何 on* 事件、href/xlink:href、style、class、id 一律不在白名单内。 */
+const SAFE_SVG_ATTRS = new Set([
+    'xmlns', 'viewbox', 'fill', 'fill-rule', 'clip-rule', 'stroke', 'stroke-width',
+    'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray',
+    'stroke-opacity', 'fill-opacity', 'opacity', 'd', 'cx', 'cy', 'r', 'rx', 'ry',
+    'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'points', 'transform',
+]);
+
+/** SVG 里少数需要保留大小写的属性名。 */
+const CANONICAL_SVG_ATTR = { viewbox: 'viewBox' };
+
+function rebuildSafeSvgNode(el) {
+    const tag = String(el.tagName || '').toLowerCase();
+    if (!SAFE_SVG_TAGS.has(tag)) return '';
+
+    const attrs = [];
+    for (const attr of Array.from(el.attributes)) {
+        const name = String(attr.name || '').toLowerCase();
+        if (!SAFE_SVG_ATTRS.has(name)) continue;
+        const value = String(attr.value ?? '');
+        // 属性值里不允许出现引号/尖括号，也不允许 javascript: 与 url(...)，杜绝二次逃逸
+        if (/["'<>`]/.test(value)) continue;
+        if (/javascript\s*:/i.test(value)) continue;
+        if (/url\s*\(/i.test(value)) continue;
+        attrs.push(`${CANONICAL_SVG_ATTR[name] || name}="${value}"`);
+    }
+
+    let inner = '';
+    for (const child of Array.from(el.childNodes)) {
+        if (child.nodeType === 1) inner += rebuildSafeSvgNode(child);
+    }
+
+    const attrText = attrs.length ? ` ${attrs.join(' ')}` : '';
+    return inner ? `<${tag}${attrText}>${inner}</${tag}>` : `<${tag}${attrText}/>`;
+}
+
+/**
+ * 把任意来源的 SVG 字符串洗成「只有白名单几何标签 + 白名单属性」的安全标记。
+ *
+ * 为什么必须有这一步：图标包的 SVG 会被拼进 `innerHTML` 做预览，而 `<svg onload>` 这类
+ * 事件属性在 innerHTML 插入时**会真实执行**（已实测）。也就是说，导入一份别人分享的
+ * JSON 图标包 = 在酒馆页面上下文执行任意 JS。DOMParser 生成的文档是惰性的（不执行脚本、
+ * 不加载资源），所以先用它解析、再按白名单重建，是这里最可靠的做法。
+ *
+ * @param {string} raw
+ * @returns {string} 安全的 SVG 标记；无法解析或无可保留内容时返回空串
+ */
+export function sanitizeSvgMarkup(raw) {
+    const text = String(raw ?? '').trim();
+    if (!text || !text.includes('<svg')) return '';
+    if (typeof DOMParser === 'undefined') return '';
+
+    let doc;
+    try {
+        doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    } catch {
+        return '';
+    }
+    if (!doc || doc.getElementsByTagName('parsererror').length > 0) return '';
+
+    const root = doc.documentElement;
+    if (!root || String(root.tagName || '').toLowerCase() !== 'svg') return '';
+
+    return rebuildSafeSvgNode(root);
+}
+
 /**
  * Return all available packs (built-in + user custom packs).
  * @param {Record<string, object>} customPacks
@@ -81,16 +152,27 @@ export function validateImportedPack(raw, existingCustomPacks = {}) {
 
     const normalizedIcons = {};
     let validCount = 0;
+    let rejectedCount = 0;
     for (const [k, v] of Object.entries(raw.icons)) {
         const key = normalizeIconName(k);
-        if (key && typeof v === 'string' && v.includes('<svg')) {
-            normalizedIcons[key] = v.trim();
+        if (!key) continue;
+        // 每个图标都过一遍白名单净化：导入即落库，之后每次渲染都直接用它
+        const safe = typeof v === 'string' ? sanitizeSvgMarkup(v) : '';
+        if (safe) {
+            normalizedIcons[key] = safe;
             validCount++;
+        } else {
+            rejectedCount++;
         }
     }
 
     if (validCount === 0) {
-        return { ok: false, error: '"icons" 中没有检测到有效的 <svg> 字符串。' };
+        return {
+            ok: false,
+            error: rejectedCount > 0
+                ? '"icons" 里没有可用的图标：全部内容被安全检查拒绝（只允许 path/circle/rect 等几何标签与纯绘图属性）。'
+                : '"icons" 中没有检测到有效的 <svg> 字符串。',
+        };
     }
 
     let id = typeof raw.id === 'string' ? raw.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : '';

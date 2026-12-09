@@ -533,6 +533,12 @@
     background: var(--stip-surface);
 }
 
+/* `display: flex` 是 author 源，会盖掉 UA 的 `[hidden] { display: none }`，
+   必须显式兜回来，否则扫描结果那块空框会一直挂着。 */
+.stip-scan-result[hidden] {
+    display: none !important;
+}
+
 .stip-scan-summary {
     display: flex;
     align-items: center;

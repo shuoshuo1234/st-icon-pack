@@ -5,7 +5,7 @@ SillyTavern（酒馆）通用第三方全局图标包替换扩展。采用纯 CS
 ## 核心特性
 
 - **零 DOM 破坏**：动态生成 `<style id="st-icon-pack-override">`，自动继承当前酒馆主题配色（`currentColor`），弹出菜单、新消息与插件内容无需 `MutationObserver` 自动生效。
-- **内置 5 套纯色风格图标包**（零外部 CDN 依赖，每套覆盖 152 个高频 `fa-*` 类名）：
+- **内置 5 套纯色风格图标包**（零外部 CDN 依赖，每套 147 个图标 + 54 条别名，共覆盖 201 个高频 `fa-*` 类名）：
   - **MingCute · 圆润实心**
   - **Iconsax · 软糯实心**
   - **Solar · 饱满几何**
@@ -25,6 +25,11 @@ https://github.com/shuoshuo1234/st-icon-pack
 ```
 
 ## 自定义图标包 JSON 格式
+
+> 导入时会做安全净化：只保留 `svg / g / path / circle / ellipse / rect / line / polyline / polygon`
+> 这些几何标签，以及 `d / cx / cy / r / viewBox / fill / stroke / …` 这类绘图属性。
+> `on*` 事件属性、`<script>`、`<foreignObject>`、`href` 等一律剔除 —— 图标包的 SVG 会被用于
+> 预览渲染，不净化就等于允许分享者往页面里注入脚本。
 
 ```json
 {
