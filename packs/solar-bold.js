@@ -10,7 +10,7 @@ const s = (body) =>
  */
 export const SOLAR_BOLD_PACK = {
     id: BUILTIN_PACK_IDS.SOLAR_BOLD,
-    name: 'Solar · 饱满几何',
+    name: 'Solar',
     author: '内置',
     version: '1.0.0',
     description: '饱满厚实的现代几何风格，在深色面板中辨识度极高。',

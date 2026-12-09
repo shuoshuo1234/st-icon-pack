@@ -10,7 +10,7 @@ const s = (body) =>
  */
 export const ICONSAX_BULK_PACK = {
     id: BUILTIN_PACK_IDS.ICONSAX_BULK,
-    name: 'Iconsax · 软糯实心',
+    name: 'Iconsax',
     author: '内置',
     version: '1.2.0',
     description: '柔和曲率与圆角块面，纯实地高对比度呈现。',

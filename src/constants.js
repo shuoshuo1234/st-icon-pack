@@ -9,6 +9,15 @@ export const BUILTIN_PACK_IDS = {
     SOLAR_BOLD: 'solar-bold',
     HUGEICONS_STROKE: 'hugeicons-stroke',
     ICONPARK_OUTLINE: 'iconpark-outline',
+    TABLER_OUTLINE: 'tabler-outline',
+    TABLER_SOLID: 'tabler-solid',
+    BOOTSTRAP_SOLID: 'bootstrap-solid',
+    PHOSPHOR_THIN: 'phosphor-thin',
+    PHOSPHOR_BOLD: 'phosphor-bold',
+    PHOSPHOR_FILL: 'phosphor-fill',
+    MINGCUTE_LINE: 'mingcute-line',
+    SOLAR_LINEAR: 'solar-linear',
+    PIXELART: 'pixelart',
 };
 
 /**
@@ -66,12 +75,71 @@ export const PRESET_REGIONS = [
     },
 ];
 
+/**
+ * 同一图标项目的多套风格。
+ * 面板里把它们合并成「一张卡片」，卡片右侧用分段开关切换 —— 这样同一个项目
+ * 的实心版 / 线条版不会各占一行，选起来也更直观。
+ * 没有出现在这里的包各自独立成卡。
+ */
+export const PACK_FAMILIES = [
+    {
+        id: 'mingcute',
+        label: 'MingCute',
+        note: '官方 4,542 个（实心 2,271 + 线条 2,271）',
+        variants: [
+            { id: 'mingcute-line', label: '线条' },
+            { id: 'mingcute-fill', label: '实心' },
+        ],
+    },
+    {
+        id: 'solar',
+        label: 'Solar',
+        note: '官方 10,401 个（5 种字重）',
+        variants: [
+            { id: 'solar-linear', label: '线条' },
+            { id: 'solar-bold', label: '实心' },
+        ],
+    },
+    {
+        id: 'tabler',
+        label: 'Tabler',
+        note: '线条 5,543 · 实心 1,373',
+        variants: [
+            { id: 'tabler-outline', label: '线条' },
+            { id: 'tabler-solid', label: '实心' },
+        ],
+    },
+    {
+        id: 'phosphor',
+        label: 'Phosphor',
+        note: '6 种字重，取 3 种',
+        variants: [
+            { id: 'phosphor-thin', label: '细线' },
+            { id: 'phosphor-bold', label: '粗线' },
+            { id: 'phosphor-fill', label: '实心' },
+        ],
+    },
+];
+
+/**
+ * 没有风格切换的内置包，右侧静态标出它本身是实心还是线条，
+ * 这样每张卡片右侧都有一个「风格位」，视觉统一又不会说错。
+ * 未列出的内置包默认按「实心」显示。
+ */
+export const PACK_STYLE_LABELS = {
+    'hugeicons-stroke': '线条',
+    'iconpark-outline': '线条',
+};
+
 export const DEFAULT_REGION_SETTINGS = Object.fromEntries(
     PRESET_REGIONS.map((r) => [r.id, { enabled: r.defaultEnabled, scale: r.defaultScale }]),
 );
 
 export const DEFAULT_SETTINGS = {
     activePackId: BUILTIN_PACK_IDS.MINGCUTE_FILL,
+    // 每个图标项目各自记住上一次选的风格（familyId → packId）。
+    // 只有 activePackId 一个值是不够的：切到别的库时，上一个库的开关就会退回默认档。
+    packFamilyVariants: {},
     scale: 1.0,
     topbarActiveText: false,
     customTopbarLabels: {},

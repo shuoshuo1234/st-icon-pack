@@ -5,6 +5,15 @@ import { ICONSAX_BULK_PACK } from '../packs/iconsax-bulk.js';
 import { SOLAR_BOLD_PACK } from '../packs/solar-bold.js';
 import { HUGEICONS_STROKE_PACK } from '../packs/hugeicons-stroke.js';
 import { ICONPARK_OUTLINE_PACK } from '../packs/iconpark-outline.js';
+import { TABLER_OUTLINE_PACK } from '../packs/tabler-outline.js';
+import { TABLER_SOLID_PACK } from '../packs/tabler-solid.js';
+import { BOOTSTRAP_SOLID_PACK } from '../packs/bootstrap-solid.js';
+import { PHOSPHOR_THIN_PACK } from '../packs/phosphor-thin.js';
+import { PHOSPHOR_BOLD_PACK } from '../packs/phosphor-bold.js';
+import { PHOSPHOR_FILL_PACK } from '../packs/phosphor-fill.js';
+import { PIXELART_PACK } from '../packs/pixelart.js';
+import { MINGCUTE_LINE_PACK } from '../packs/mingcute-line.js';
+import { SOLAR_LINEAR_PACK } from '../packs/solar-linear.js';
 
 export const BUILTIN_PACKS = {
     [BUILTIN_PACK_IDS.MINGCUTE_FILL]: MINGCUTE_FILL_PACK,
@@ -12,6 +21,15 @@ export const BUILTIN_PACKS = {
     [BUILTIN_PACK_IDS.SOLAR_BOLD]: SOLAR_BOLD_PACK,
     [BUILTIN_PACK_IDS.HUGEICONS_STROKE]: HUGEICONS_STROKE_PACK,
     [BUILTIN_PACK_IDS.ICONPARK_OUTLINE]: ICONPARK_OUTLINE_PACK,
+    [BUILTIN_PACK_IDS.TABLER_OUTLINE]: TABLER_OUTLINE_PACK,
+    [BUILTIN_PACK_IDS.TABLER_SOLID]: TABLER_SOLID_PACK,
+    [BUILTIN_PACK_IDS.BOOTSTRAP_SOLID]: BOOTSTRAP_SOLID_PACK,
+    [BUILTIN_PACK_IDS.PHOSPHOR_THIN]: PHOSPHOR_THIN_PACK,
+    [BUILTIN_PACK_IDS.PHOSPHOR_BOLD]: PHOSPHOR_BOLD_PACK,
+    [BUILTIN_PACK_IDS.PHOSPHOR_FILL]: PHOSPHOR_FILL_PACK,
+    [BUILTIN_PACK_IDS.MINGCUTE_LINE]: MINGCUTE_LINE_PACK,
+    [BUILTIN_PACK_IDS.SOLAR_LINEAR]: SOLAR_LINEAR_PACK,
+    [BUILTIN_PACK_IDS.PIXELART]: PIXELART_PACK,
 };
 
 /** 允许出现在图标 SVG 里的标签（纯几何图形，不含 script/style/use/foreignObject/image）。 */
@@ -97,6 +115,15 @@ export function getAllPacks(customPacks = {}) {
         { ...SOLAR_BOLD_PACK, isBuiltin: true },
         { ...HUGEICONS_STROKE_PACK, isBuiltin: true },
         { ...ICONPARK_OUTLINE_PACK, isBuiltin: true },
+        { ...TABLER_OUTLINE_PACK, isBuiltin: true },
+        { ...TABLER_SOLID_PACK, isBuiltin: true },
+        { ...BOOTSTRAP_SOLID_PACK, isBuiltin: true },
+        { ...PHOSPHOR_THIN_PACK, isBuiltin: true },
+        { ...PHOSPHOR_BOLD_PACK, isBuiltin: true },
+        { ...PHOSPHOR_FILL_PACK, isBuiltin: true },
+        { ...PIXELART_PACK, isBuiltin: true },
+        { ...MINGCUTE_LINE_PACK, isBuiltin: true },
+        { ...SOLAR_LINEAR_PACK, isBuiltin: true },
     ];
 
     if (customPacks && typeof customPacks === 'object') {

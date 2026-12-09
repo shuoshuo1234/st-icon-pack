@@ -4,6 +4,8 @@ import {
     DEFAULT_REGION_SETTINGS,
     DEFAULT_SETTINGS,
     FA_UTILITY_CLASSES,
+    PACK_FAMILIES,
+    PACK_STYLE_LABELS,
     PRESET_REGIONS,
     SETTINGS_KEY,
     TOPBAR_LABELS,
@@ -44,6 +46,15 @@ function getSettings() {
     if (!s.customTopbarLabels || typeof s.customTopbarLabels !== 'object') s.customTopbarLabels = {};
     if (typeof s.excludeSelectors !== 'string') s.excludeSelectors = '';
     if (!s.customPacks || typeof s.customPacks !== 'object') s.customPacks = {};
+
+    // 每个图标项目记住自己上一次选的风格；缺失或失效时默认取最右侧那一档（实心）
+    if (!s.packFamilyVariants || typeof s.packFamilyVariants !== 'object') s.packFamilyVariants = {};
+    for (const family of PACK_FAMILIES) {
+        const ids = family.variants.map((v) => v.id);
+        if (!ids.includes(s.packFamilyVariants[family.id])) {
+            s.packFamilyVariants[family.id] = ids[ids.length - 1];
+        }
+    }
 
     if (!s.regions || typeof s.regions !== 'object') {
         s.regions = structuredClone(DEFAULT_REGION_SETTINGS);
@@ -101,7 +112,14 @@ function applyCurrentPack() {
 
     const badge = document.getElementById('stip_active_badge');
     if (badge) {
-        badge.textContent = pack ? pack.name : '原生图标';
+        if (!pack) {
+            badge.textContent = '原生图标';
+        } else {
+            // 卡片名已去掉风格后缀，这里补回「项目 · 风格」，让人知道当前到底用的是哪一档
+            const family = PACK_FAMILIES.find((f) => f.variants.some((v) => v.id === pack.id));
+            const variant = family?.variants.find((v) => v.id === pack.id);
+            badge.textContent = family && variant ? `${family.label} · ${variant.label}` : pack.name;
+        }
     }
 }
 
@@ -124,7 +142,7 @@ function scheduleApplyCurrentPack() {
     }
 }
 
-function buildPackPreviewHtml(pack, trusted = false) {
+function buildPackPreviewHtml(pack, trusted = false, max = 4) {
     if (!pack) {
         return '<span class="stip-hint">原生</span>';
     }
@@ -138,13 +156,13 @@ function buildPackPreviewHtml(pack, trusted = false) {
     };
     for (const key of PREVIEW_ICON_KEYS) {
         if (icons.has(key)) push(icons.get(key));
-        if (svgs.length >= 4) break;
+        if (svgs.length >= max) break;
     }
     if (svgs.length === 0) {
         let count = 0;
         for (const svg of icons.values()) {
             push(svg);
-            if (++count >= 4) break;
+            if (++count >= max) break;
         }
     }
     return `<div class="stip-pack-preview" aria-hidden="true">${svgs.join('')}</div>`;
@@ -156,34 +174,62 @@ function renderPackList() {
 
     const settings = getSettings();
     const allPacks = getAllPacks(settings.customPacks);
+    const byId = new Map(allPacks.map((p) => [p.id, p]));
+    const familyVariantIds = new Set(PACK_FAMILIES.flatMap((f) => f.variants.map((v) => v.id)));
 
-    const items = [
-        {
-            id: BUILTIN_PACK_IDS.NATIVE,
-            name: '原生默认（关闭覆写）',
-            meta: '还原酒馆默认图标',
-            isBuiltin: true,
-            pack: null,
-        },
-        ...allPacks.map((p) => ({
-            id: p.id,
-            name: p.name,
-            meta: `${Object.keys(p.icons || {}).length} 个核心图标 · ${p.isBuiltin ? '内置' : (p.author || '自定义')}`,
-            isBuiltin: p.isBuiltin,
-            pack: p,
-        })),
-    ];
+    // 卡片顺序：原生 → 同族合并卡（按 PACK_FAMILIES 顺序）→ 其余独立包
+    const cards = [{ kind: 'native' }];
+
+    for (const family of PACK_FAMILIES) {
+        const variants = family.variants
+            .map((v) => ({ ...v, pack: byId.get(v.id) }))
+            .filter((v) => v.pack);
+        if (variants.length === 0) continue;
+        // 高亮的是「这个项目上次选的风格」，和它当前是否启用无关 ——
+        // 这样切到别的库以后，回来还是原来那一档。缺失时取最右侧（实心）。
+        const remembered = settings.packFamilyVariants?.[family.id];
+        const activeVariant = variants.find((v) => v.id === remembered) || variants[variants.length - 1];
+        cards.push({ kind: 'family', family, variants, activeVariant });
+    }
+
+    for (const p of allPacks) {
+        if (familyVariantIds.has(p.id)) continue;
+        cards.push({ kind: 'single', pack: p });
+    }
 
     container.innerHTML = '';
 
-    for (const item of items) {
-        const isActive = settings.activePackId === item.id;
+    for (const item of cards) {
+        const pack = item.kind === 'native' ? null
+            : item.kind === 'family' ? item.activeVariant.pack
+                : item.pack;
+
+        const cardId = item.kind === 'native' ? BUILTIN_PACK_IDS.NATIVE
+            : item.kind === 'family' ? item.activeVariant.id
+                : pack.id;
+
+        // 同族卡：只要当前启用的是这一族里的任一风格，就算选中
+        const isActive = item.kind === 'family'
+            ? item.variants.some((v) => v.id === settings.activePackId)
+            : settings.activePackId === cardId;
+
+        const title = item.kind === 'native' ? '原生默认（关闭覆写）'
+            : item.kind === 'family' ? item.family.label
+                : pack.name;
+
+        const iconCount = pack ? Object.keys(pack.icons || {}).length : 0;
+        const meta = item.kind === 'native' ? '还原酒馆默认图标'
+            : item.kind === 'family'
+                ? `${iconCount} 个核心图标 · 内置 · ${item.variants.length} 种风格`
+                : `${iconCount} 个核心图标 · ${pack.isBuiltin ? '内置' : (pack.author || '自定义')}`;
+
         const card = document.createElement('div');
-        card.className = `stip-pack-card${isActive ? ' is-active' : ''}`;
+        card.className = `stip-pack-card${isActive ? ' is-active' : ''}${item.kind === 'family' ? ' has-variants' : ''}`;
         card.setAttribute('role', 'radio');
         card.setAttribute('aria-checked', String(isActive));
         card.setAttribute('tabindex', '0');
-        card.dataset.packId = item.id;
+        card.dataset.packId = cardId;
+        card.title = item.kind === 'family' ? `${item.family.label} · ${item.family.note}` : meta;
 
         const left = document.createElement('div');
         left.className = 'stip-pack-left';
@@ -193,15 +239,49 @@ function renderPackList() {
 
         const nameEl = document.createElement('span');
         nameEl.className = 'stip-pack-name';
-        nameEl.textContent = item.name;
+        nameEl.textContent = title;
 
         left.append(radio, nameEl);
 
         const right = document.createElement('div');
         right.className = 'stip-pack-right';
-        right.innerHTML = buildPackPreviewHtml(item.pack, item.isBuiltin);
+        right.innerHTML = buildPackPreviewHtml(pack, item.kind === 'native' || pack.isBuiltin,
+            item.kind === 'family' ? 2 : 4);
 
-        if (!item.isBuiltin) {
+        // 同族卡：风格分段开关（放在预览图标之后，即卡片最右侧）
+        if (item.kind === 'family' && item.variants.length > 1) {
+            const sw = document.createElement('div');
+            sw.className = 'stip-variant-switch';
+            sw.setAttribute('role', 'group');
+            sw.setAttribute('aria-label', `${item.family.label} 风格`);
+            for (const v of item.variants) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `stip-variant-btn${v.id === item.activeVariant.id ? ' is-on' : ''}`;
+                btn.textContent = v.label;
+                btn.title = v.pack.description || v.pack.name;
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // 记下这个项目的选择，同时立刻启用
+                    settings.packFamilyVariants[item.family.id] = v.id;
+                    settings.activePackId = v.id;
+                    saveSettings();
+                    applyCurrentPack();
+                    renderPackList();
+                });
+                sw.appendChild(btn);
+            }
+            right.appendChild(sw);
+        } else if (item.kind === 'single' && pack.isBuiltin) {
+            // 没有风格切换的内置包：右侧放一个静态风格位，保持每张卡片右侧结构一致
+            const pill = document.createElement('span');
+            pill.className = 'stip-variant-static';
+            pill.textContent = PACK_STYLE_LABELS[pack.id] || '实心';
+            pill.title = `${pack.name} 只有这一种风格`;
+            right.appendChild(pill);
+        }
+
+        if (item.kind === 'single' && !pack.isBuiltin) {
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
             delBtn.className = 'stip-pack-delete';
@@ -209,14 +289,14 @@ function renderPackList() {
             delBtn.textContent = '✕';
             delBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                delete settings.customPacks[item.id];
-                if (settings.activePackId === item.id) {
+                delete settings.customPacks[pack.id];
+                if (settings.activePackId === pack.id) {
                     settings.activePackId = BUILTIN_PACK_IDS.NATIVE;
                 }
                 saveSettings();
                 applyCurrentPack();
                 renderPackList();
-                notify('info', `已删除图标包「${item.name}」`);
+                notify('info', `已删除图标包「${pack.name}」`);
             });
             right.appendChild(delBtn);
         }
@@ -224,7 +304,7 @@ function renderPackList() {
         card.append(left, right);
 
         const selectPack = () => {
-            settings.activePackId = item.id;
+            settings.activePackId = cardId;
             saveSettings();
             applyCurrentPack();
             renderPackList();

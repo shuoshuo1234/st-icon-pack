@@ -12,7 +12,7 @@ const p = (body) =>
  */
 export const ICONPARK_OUTLINE_PACK = {
     id: BUILTIN_PACK_IDS.ICONPARK_OUTLINE,
-    name: 'IconPark · 规整线框',
+    name: 'IconPark',
     author: '内置',
     version: '1.1.0',
     description: '纯线框规整几何风格，温和克制、适合工具面板。',

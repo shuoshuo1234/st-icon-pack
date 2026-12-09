@@ -66,7 +66,7 @@ export const COMMON_ALIASES = {
  */
 export const MINGCUTE_FILL_PACK = {
     id: BUILTIN_PACK_IDS.MINGCUTE_FILL,
-    name: 'MingCute · 圆润实心',
+    name: 'MingCute',
     author: '内置',
     version: '1.0.1',
     description: '圆润实心剪影风格，现代 App 质感，自动适配主题色。',

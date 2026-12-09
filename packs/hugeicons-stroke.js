@@ -9,7 +9,7 @@ const l = (body) =>
  */
 export const HUGEICONS_STROKE_PACK = {
     id: BUILTIN_PACK_IDS.HUGEICONS_STROKE,
-    name: 'Hugeicons · 圆角描边',
+    name: 'Hugeicons',
     author: '内置',
     version: '1.1.0',
     description: '纯线框圆角 2px 描边风格，轻量通透、全站风格统一。',
